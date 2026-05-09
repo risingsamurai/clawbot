@@ -25,15 +25,7 @@
       <button id="clawbot-opacity-toggle" title="Make transparent">◑</button>
       <button id="clawbot-close">✕</button>
     </div>
-    <div id="clawbot-lang-bar"><span id="clawbot-lang-label">🌐</span><div id="clawbot-lang-pills"><button class="lang-pill active" data-lang="en-IN">EN</button><button class="lang-pill" data-lang="hi-IN">हि</button><button class="lang-pill" data-lang="kn-IN">ಕ</button><button class="lang-pill" data-lang="mr-IN">म</button><button class="lang-pill" data-lang="kok-IN">Ko</button></div></div>
-    <div id="clawbot-lang-bar">
-      <select id="clawbot-lang-select">
-        <option value="en-IN">English</option>
-        <option value="kn-IN">ಕನ್ನಡ</option>
-        <option value="mr-IN">मराठी</option>
-        <option value="kok-IN">Konkani</option>
-      </select>
-    </div>
+    <div id="clawbot-lang-bar"><span style="font-size:10px;color:#666;flex-shrink:0;">🌐</span><div id="clawbot-lang-pills"><button class="lang-pill active" data-lang="en-IN">EN</button><button class="lang-pill" data-lang="hi-IN">हि</button><button class="lang-pill" data-lang="kn-IN">ಕ</button><button class="lang-pill" data-lang="kok-IN">Ko</button></div></div>
     <div id="clawbot-messages">
       <div class="clawbot-msg bot">
         <div class="clawbot-msg-avatar">C</div>
@@ -119,25 +111,25 @@
   });
 
   const langPills = panel.querySelectorAll('.lang-pill');
-  const inputBox = panel.querySelector('#clawbot-input');
-  function switchLanguage(lang) { currentLang = lang; inputBox.placeholder = LANGUAGES[lang].placeholder; langPills.forEach(p => p.classList.toggle('active', p.dataset.lang === lang)); if (recognition) recognition.lang = lang; }
-  langPills.forEach(pill => pill.addEventListener('click', () => switchLanguage(pill.dataset.lang)));
-  const micBtn = panel.querySelector('#clawbot-mic');
-  let isRecording = false;
-  let recognition = null;
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (SpeechRecognition) {
-    recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.lang = currentLang;
-    recognition.onstart = () => { isRecording = true; micBtn.classList.add('recording'); micBtn.textContent = '🔴'; micBtn.title = LANGUAGES[currentLang].listening; };
-    recognition.onresult = (event) => { inputBox.value = event.results[0][0].transcript; };
-    recognition.onend = () => { isRecording = false; micBtn.classList.remove('recording'); micBtn.textContent = '🎤'; micBtn.title = 'Speak'; const msg = inputBox.value.trim(); if (msg) { inputBox.value = ''; addMessage(msg, 'user'); sendToCerebras(msg); } };
-    recognition.onerror = (event) => { isRecording = false; micBtn.classList.remove('recording'); micBtn.textContent = '🎤'; micBtn.title = 'Speak'; if (event.error === 'not-allowed') { addMessage(LANGUAGES[currentLang].micDenied, 'bot'); } else if (event.error === 'no-speech') { addMessage(LANGUAGES[currentLang].noSpeech, 'bot'); } };
-    micBtn.addEventListener('click', () => { if (isRecording) { recognition.stop(); } else { try { recognition.lang = currentLang; recognition.start(); } catch(e) { isRecording = false; micBtn.classList.remove('recording'); micBtn.textContent = '🎤'; } } });
-  } else { micBtn.title = 'Voice not supported'; micBtn.style.opacity = '0.4'; micBtn.style.cursor = 'not-allowed'; }
+const inputBox = panel.querySelector('#clawbot-input');
+function switchLanguage(lang){ currentLang=lang; inputBox.placeholder=LANGUAGES[lang].placeholder; langPills.forEach(p=>p.classList.toggle('active',p.dataset.lang===lang)); if(recognition) recognition.lang=lang; }
+langPills.forEach(pill=>pill.addEventListener('click',()=>switchLanguage(pill.dataset.lang)));
+const micBtn=panel.querySelector('#clawbot-mic');
+let isRecording=false;
+let recognition=null;
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){
+  recognition=new SpeechRecognition();
+  recognition.continuous=false;
+  recognition.interimResults=false;
+  recognition.maxAlternatives=1;
+  recognition.lang=currentLang;
+  recognition.onstart=()=>{isRecording=true;micBtn.classList.add('recording');micBtn.textContent='🔴';micBtn.title=LANGUAGES[currentLang].listening;};
+  recognition.onresult=(event)=>{inputBox.value=event.results[0][0].transcript;};
+  recognition.onend=()=>{isRecording=false;micBtn.classList.remove('recording');micBtn.textContent='🎤';micBtn.title='Speak';const msg=inputBox.value.trim();if(msg){inputBox.value='';addMessage(msg,'user');sendToCerebras(msg);}};
+  recognition.onerror=(event)=>{isRecording=false;micBtn.classList.remove('recording');micBtn.textContent='🎤';micBtn.title='Speak';if(event.error==='not-allowed'){addMessage(LANGUAGES[currentLang].micDenied,'bot');}else if(event.error==='no-speech'){addMessage(LANGUAGES[currentLang].noSpeech,'bot');}};
+  micBtn.addEventListener('click',()=>{if(isRecording){recognition.stop();}else{try{recognition.lang=currentLang;recognition.start();}catch(e){isRecording=false;micBtn.classList.remove('recording');micBtn.textContent='🎤';}}});
+}else{micBtn.title='Voice not supported';micBtn.style.opacity='0.4';micBtn.style.cursor='not-allowed';}
   micBtn.title = 'Speak';
 
   sendBtn.addEventListener('click', () => sendToCerebras(input.value.trim()));

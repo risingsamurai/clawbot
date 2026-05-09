@@ -5,6 +5,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <title>CLAWBOT — Civic Intelligence Platform</title>
+<script>
+const LANGUAGES = {
+  'en-IN': { name: 'English', placeholder: 'Ask anything...', listening: 'Listening...', noSpeech: 'No speech detected. Try again.', micDenied: 'Microphone blocked. Allow it in Chrome settings.', systemPrompt: 'You are CLAWBOT, a civic AI assistant. Reply in English only. Be clear and helpful.' },
+  'hi-IN': { name: 'हिंदी', placeholder: 'कुछ भी पूछें...', listening: 'सुन रहा हूं...', noSpeech: 'कोई आवाज़ नहीं आई। फिर कोशिश करें।', micDenied: 'माइक्रोफोन ब्लॉक है। Chrome सेटिंग में अनुमति दें।', systemPrompt: 'आप CLAWBOT हैं, एक नागरिक AI सहायक। केवल हिंदी में जवाब दें।' },
+  'kn-IN': { name: 'ಕನ್ನಡ', placeholder: 'ಏನಾದರೂ ಕೇಳಿ...', listening: 'ಆಲಿಸುತ್ತಿದ್ದೇನೆ...', noSpeech: 'ಮಾತು ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', micDenied: 'ಮೈಕ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ.', systemPrompt: 'ನೀವು CLAWBOT, ಒಂದು ನಾಗರಿಕ AI ಸಹಾಯಕ. ಕೇವಲ ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸಿ.' },
+  'kok-IN': { name: 'Konkani', placeholder: 'Ask in Konkani...', listening: 'Aikata...', noSpeech: 'Ulovanem aikunak na. Pun try kara.', micDenied: 'Mic blocked. Allow in Chrome settings.', systemPrompt: 'You are CLAWBOT. User speaks Konkani. Reply in Konkani or English.' }
+};
+let currentLang = 'en-IN';
+</script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 
@@ -681,6 +690,13 @@
       .hero h1 { font-size: 44px }
       .stats { grid-template-columns: repeat(2, 1fr); }
     }
+  .lang-pill{padding:3px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#888;font-size:11px;cursor:pointer;transition:all 0.15s;}
+.lang-pill:hover{background:rgba(255,140,0,0.15);color:#fff;border-color:rgba(255,140,0,0.3);}
+.lang-pill.active{background:rgba(255,140,0,0.25);color:#ff8c00;border-color:rgba(255,140,0,0.5);font-weight:bold;}
+#website-mic{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;vertical-align:middle;}
+#website-mic:hover{background:rgba(255,140,0,0.2);border-color:rgba(255,140,0,0.4);}
+#website-mic.recording{background:rgba(255,50,50,0.3)!important;border-color:rgba(255,50,50,0.6)!important;animation:mic-pulse 1s infinite;}
+@keyframes mic-pulse{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,50,50,0.4);}70%{transform:scale(1.1);box-shadow:0 0 0 8px rgba(255,50,50,0);}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,50,50,0);}}
   </style>
 </head>
 
@@ -829,10 +845,17 @@
             <button type="button" class="chat-suggestion" onclick="useSuggestion('How to file a corruption complaint?')">How to file a corruption complaint?</button>
             <button type="button" class="chat-suggestion" onclick="useSuggestion('What are my rights if water is cut?')">What are my rights if water is cut?</button>
           </div>
+          <div id="lang-bar" style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(255,255,255,0.02);border-top:1px solid rgba(255,255,255,0.06);flex-wrap:wrap;">
+  <span style="font-size:10px;color:#666;">🌐</span>
+  <button class="lang-pill active" data-lang="en-IN">EN</button>
+  <button class="lang-pill" data-lang="hi-IN">हि</button>
+  <button class="lang-pill" data-lang="kn-IN">ಕ</button>
+  <button class="lang-pill" data-lang="kok-IN">Ko</button>
+</div>
           <div class="chat-input-row-wrap">
             <div class="chat-input-row">
               <textarea id="chatInput" class="chat-input" placeholder="Message CLAWBOT..." rows="1"></textarea>
-              <button id="chat-mic" title="Speak">🎤</button>
+              <button id="website-mic" title="Speak" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:white;flex-shrink:0;">🎤</button>
               <button id="chatSendBtn" class="chat-send" onclick="sendChatMessage()" disabled>➤</button>
             </div>
           </div>
@@ -1046,65 +1069,7 @@
       btn.disabled = !(input.value || '').trim();
     }
 
-    async function callCerebras(userMessage, systemPrompt) {
-      const response = await fetch("https://api.cerebras.ai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${CEREBRAS_API_KEY}` 
-        },
-        body: JSON.stringify({
-          model: "llama3.1-8b",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userMessage }
-          ],
-          max_tokens: 512,
-          temperature: 0.7
-        })
-      });
-      const data = await response.json();
-      return data.choices[0].message.content;
-    }
-
-    async function handleUserMessage(userMessage) {
-      const detectedFeature = detectFeatureFromQuery(userMessage);
-      
-      if (detectedFeature !== currentFeature) {
-        currentFeature = detectedFeature;
-        updateSidebarHighlight(currentFeature);
-        appendSystemMessage(`Switched to ${currentFeature} mode`);
-      }
-
-      const systemPrompt = FEATURE_PROMPTS[currentFeature] || FEATURE_PROMPTS["General Civic Assistant"];
-      
-      showTypingIndicator();
-      try {
-        const answer = await callCerebras(userMessage, systemPrompt);
-        hideTypingIndicator();
-        appendMessage(answer, 'bot');
-      } catch (e) {
-        hideTypingIndicator();
-        appendMessage('Sorry, couldn\'t get a response. Please try again.', 'bot', true);
-      }
-    }
-
-    async function sendChatMessage() {
-      if (isTyping) return;
-      const input = document.getElementById('chatInput');
-      const msg = (input.value || '').trim();
-      if (!msg) return;
-      
-      appendMessage(msg, 'user');
-      input.value = '';
-      isTyping = true;
-      updateSendState();
-      
-      await handleUserMessage(msg);
-      
-      isTyping = false;
-      updateSendState();
-    }
+    // OLD FUNCTIONS REMOVED - REPLACED WITH NEW AGENT SYSTEM
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeChatModal();
@@ -1125,8 +1090,7 @@
 
     // Language switcher functionality
     const langSelect = document.getElementById('chat-lang-select');
-    const micBtn = document.getElementById('chat-mic');
-
+    
     langSelect.addEventListener('change', (e) => {
       currentLanguage = e.target.value;
       // Update placeholder based on language
@@ -1139,85 +1103,121 @@
       document.getElementById('chatInput').placeholder = placeholders[currentLanguage] || placeholders['en-IN'];
     });
 
-    // Voice recognition setup
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let isListening = false;
+    const micBtn = document.getElementById('website-mic');
+let isRecording = false;
+let recognition = null;
 
-    if (SpeechRecognition) {
-      recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = currentLanguage;
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-      micBtn.addEventListener('click', () => {
-        if (isListening) {
-          recognition.stop();
-          return;
-        }
-        
-        isListening = true;
-        micBtn.textContent = '🔴';
-        micBtn.title = 'Stop recording';
-        try {
-          recognition.start();
-        } catch (e) {
-          console.error('Speech start error:', e);
-          isListening = false;
-          micBtn.textContent = '🎤';
-          micBtn.title = 'Speak';
-        }
-      });
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.lang = currentLang || 'en-IN';
 
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        console.log('Heard:', transcript);
-        const input = document.getElementById('chatInput');
-        input.value += transcript;
-        updateSendState();
-        input.focus();
-      };
+  recognition.onstart = () => {
+    isRecording = true;
+    micBtn.textContent = '🔴';
+    micBtn.style.background = 'rgba(255,50,50,0.3)';
+    micBtn.style.borderColor = 'rgba(255,50,50,0.6)';
+    console.log('Listening in:', recognition.lang);
+  };
 
-      recognition.onerror = (event) => {
-        console.error('Speech recognition error:', event.error);
-        isListening = false;
-        micBtn.textContent = '🎤';
-        micBtn.title = 'Speak';
-        
-        if (event.error === 'not-allowed') {
-          appendMessage('Microphone access denied. Please allow mic permission in Chrome settings.', 'bot');
-        } else if (event.error === 'no-speech') {
-          appendMessage('No speech detected. Please try again.', 'bot');
-        }
-      };
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    console.log('Heard:', transcript);
+    const input = document.querySelector('#message-input') || 
+                  document.querySelector('.message-input') ||
+                  document.querySelector('input[type="text"]') ||
+                  document.querySelector('textarea') ||
+                  document.querySelector('[placeholder*="Message"]') ||
+                  document.querySelector('[placeholder*="CLAWBOT"]') ||
+                  document.querySelector('[placeholder*="Ask"]');
+    if (input) input.value = transcript;
+  };
 
-      recognition.onend = async () => {
-        isListening = false;
-        micBtn.textContent = '🎤';
-        micBtn.title = 'Speak';
-        
-        // Auto-send if there's content
-        const input = document.getElementById('chatInput');
-        const msg = input.value.trim();
-        if (msg) {
-          input.value = '';
-          appendMessage(msg, 'user');
-          
-          // Direct call to Cerebras for voice input
-          showTypingIndicator();
-          try {
-            const answer = await callCerebras(msg, LANGUAGES[currentLang].systemPrompt);
-            hideTypingIndicator();
-            appendMessage(answer, 'bot');
-          } catch (e) {
-            hideTypingIndicator();
-            appendMessage('Sorry, couldn\'t get a response. Please try again.', 'bot', true);
-          }
-        }
-      };
-    } else {
-      micBtn.style.display = 'none';
+  recognition.onend = () => {
+    isRecording = false;
+    micBtn.textContent = '🎤';
+    micBtn.style.background = 'rgba(255,255,255,0.05)';
+    micBtn.style.borderColor = 'rgba(255,255,255,0.1)';
+
+    const input = document.querySelector('#message-input') || 
+                  document.querySelector('.message-input') ||
+                  document.querySelector('input[type="text"]') ||
+                  document.querySelector('textarea') ||
+                  document.querySelector('[placeholder*="Message"]') ||
+                  document.querySelector('[placeholder*="CLAWBOT"]') ||
+                  document.querySelector('[placeholder*="Ask"]');
+
+    const msg = input ? input.value.trim() : '';
+    console.log('Final message:', msg);
+
+    if (msg) {
+      if (input) input.value = '';
+      if (typeof handleUserMessage === 'function') {
+        handleUserMessage(msg);
+      } else if (typeof sendMessage === 'function') {
+        sendMessage(msg);
+      } else {
+        const sendBtn = document.querySelector('#send-btn') ||
+                        document.querySelector('.send-btn') ||
+                        document.querySelector('button[type="submit"]') ||
+                        document.querySelector('#send-button') ||
+                        document.querySelector('[id*="send"]');
+        if (sendBtn) sendBtn.click();
+      }
     }
+  };
+
+  recognition.onerror = (event) => {
+    isRecording = false;
+    micBtn.textContent = '🎤';
+    micBtn.style.background = 'rgba(255,255,255,0.05)';
+    micBtn.style.borderColor = 'rgba(255,255,255,0.1)';
+    console.error('Voice error:', event.error);
+    if (event.error === 'not-allowed') {
+      alert('Microphone blocked. Go to Chrome settings and allow mic for this site.');
+    } else if (event.error === 'no-speech') {
+      console.log('No speech detected');
+    }
+  };
+
+  if (micBtn) {
+    micBtn.addEventListener('click', () => {
+      if (isRecording) {
+        recognition.stop();
+      } else {
+        recognition.lang = currentLang || 'en-IN';
+        recognition.start();
+      }
+    });
+  }
+
+} else {
+  console.error('SpeechRecognition not supported');
+  if (micBtn) {
+    micBtn.title = 'Voice not supported in this browser';
+    micBtn.style.opacity = '0.4';
+    micBtn.style.cursor = 'not-allowed';
+  }
+}
+
+// Also make sure the language pills update currentLang correctly
+document.querySelectorAll('.lang-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    currentLang = pill.dataset.lang;
+    document.querySelectorAll('.lang-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    if (recognition) recognition.lang = currentLang;
+    const input = document.querySelector('#message-input') || 
+                  document.querySelector('input[type="text"]') ||
+                  document.querySelector('textarea') ||
+                  document.querySelector('[placeholder*="CLAWBOT"]');
+    if (input) input.placeholder = LANGUAGES[currentLang].placeholder;
+  });
+});
 
     document.querySelectorAll('a[href^="#"]').forEach((a) => {
       a.addEventListener('click', function (e) {
@@ -1267,6 +1267,724 @@
     }, { threshold: 0.4 });
     if (statsSection) obs.observe(statsSection);
   </script>
+<script>
+// Language switching
+const langPills = document.querySelectorAll('.lang-pill');
+const chatInput = document.querySelector('input[type="text"], textarea, #message-input, .chat-input, #chat-input');
+
+function switchLang(lang) {
+  currentLang = lang;
+  if(chatInput) chatInput.placeholder = LANGUAGES[lang].placeholder;
+  langPills.forEach(p => p.classList.toggle('active', p.dataset.lang === lang));
+  if(recognition) recognition.lang = lang;
+}
+langPills.forEach(pill => pill.addEventListener('click', () => switchLang(pill.dataset.lang)));
+
+// PREVIOUS FUNCTIONS REMOVED - REPLACED WITH UPDATED AGENT SYSTEM
+</script>
+<style>
+#clawbot-agent-minimap {
+  display: none;
+  position: fixed;
+  bottom: 90px;
+  right: 24px;
+  width: 260px;
+  background: rgba(15,15,20,0.97);
+  border: 1px solid rgba(255,140,0,0.25);
+  border-radius: 14px;
+  padding: 14px 16px;
+  z-index: 999999;
+  font-family: 'Segoe UI', sans-serif;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  backdrop-filter: blur(12px);
+}
+#clawbot-agent-minimap.visible { display: block; }
+#clawbot-minimap-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ff8c00;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#clawbot-minimap-title .pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff8c00;
+  animation: dot-pulse 1s infinite;
+  flex-shrink: 0;
+}
+@keyframes dot-pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.3; transform:scale(0.7); }
+}
+.minimap-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: all 0.3s;
+}
+.minimap-step:last-child { border-bottom: none; }
+.minimap-step-icon {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; flex-shrink: 0; margin-top: 1px;
+}
+.minimap-step.pending .minimap-step-icon { background:rgba(255,255,255,0.06); color:#555; border:1px solid rgba(255,255,255,0.08); }
+.minimap-step.active .minimap-step-icon { background:rgba(255,140,0,0.2); color:#ff8c00; border:1px solid rgba(255,140,0,0.4); animation:icon-pulse 1s infinite; }
+.minimap-step.done .minimap-step-icon { background:rgba(0,200,100,0.15); color:#00c864; border:1px solid rgba(0,200,100,0.3); }
+.minimap-step.error .minimap-step-icon { background:rgba(255,60,60,0.15); color:#ff4040; border:1px solid rgba(255,60,60,0.3); }
+@keyframes icon-pulse {
+  0%,100% { box-shadow:0 0 0 0 rgba(255,140,0,0.4); }
+  50% { box-shadow:0 0 0 5px rgba(255,140,0,0); }
+}
+.minimap-step-label { font-size:12px; font-weight:600; color:#ddd; line-height:1.3; }
+.minimap-step.pending .minimap-step-label { color:#555; }
+.minimap-step.active .minimap-step-label { color:#ff8c00; }
+.minimap-step.done .minimap-step-label { color:#aaa; }
+.minimap-step-sub { font-size:10px; color:#666; margin-top:2px; line-height:1.4; }
+#clawbot-minimap-progress { margin-top:10px; height:3px; background:rgba(255,255,255,0.06); border-radius:2px; overflow:hidden; }
+#clawbot-minimap-progress-bar { height:100%; background:linear-gradient(90deg,#ff8c00,#ffb347); border-radius:2px; width:0%; transition:width 0.4s ease; }
+#clawbot-minimap-query { font-size:10px; color:#555; margin-bottom:10px; padding:6px 10px; background:rgba(255,255,255,0.03); border-radius:6px; border-left:2px solid rgba(255,140,0,0.3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>
+
+<div id="clawbot-agent-minimap">
+  <div id="clawbot-minimap-title"><div class="pulse-dot"></div>CLAWBOT Agent</div>
+  <div id="clawbot-minimap-query"></div>
+  <div id="clawbot-minimap-steps"></div>
+  <div id="clawbot-minimap-progress"><div id="clawbot-minimap-progress-bar"></div></div>
+</div>
+
+<script>
+// USING EXISTING VARIABLES FROM MAIN SCRIPT
+
+// ═══════════════════════════════════════
+// CIVIC KNOWLEDGE BASE
+// ═══════════════════════════════════════
+
+const CIVIC_KNOWLEDGE = {
+  karnataka: {
+    districts: [
+      "Bagalkot","Ballari","Belagavi","Bengaluru Rural","Bengaluru Urban",
+      "Bidar","Chamarajanagar","Chikkaballapur","Chikkamagaluru","Chitradurga",
+      "Dakshina Kannada","Davanagere","Dharwad","Gadag","Hassan","Haveri",
+      "Kalaburagi","Kodagu","Kolar","Koppal","Mandya","Mysuru","Raichur",
+      "Ramanagara","Shivamogga","Tumakuru","Udupi","Uttara Kannada",
+      "Vijayanagara","Vijayapura","Yadgir"
+    ],
+    municipal_bodies: {
+      "Belagavi": { body:"Belagavi City Corporation (BCC)", phone:"0831-2401234", email:"commissioner@belagavicity.gov.in", portal:"https://www.belagavicitycouncil.gov.in", ward_count:58 },
+      "Bengaluru": { body:"Bruhat Bengaluru Mahanagara Palike (BBMP)", phone:"080-22660000", email:"commissioner@bbmp.gov.in", portal:"https://bbmp.gov.in", ward_count:243 },
+      "Mysuru": { body:"Mysuru City Corporation (MCC)", phone:"0821-2420956", email:"commissioner@mysurupng.in", portal:"https://mcc.mrc.gov.in", ward_count:65 },
+      "Mangaluru": { body:"Mangaluru City Corporation (MCC)", phone:"0824-2220174", email:"commissioner@mangalurupng.in", portal:"https://mangalurupng.in", ward_count:60 },
+      "Hubballi-Dharwad": { body:"Hubballi-Dharwad Municipal Corporation (HDMC)", phone:"0836-2362201", email:"commissioner@hdmc.gov.in", portal:"https://hdmc.gov.in", ward_count:67 },
+      "Davanagere": { body:"Davanagere City Corporation (DCC)", phone:"08192-230214", email:"commissioner@davangere.gov.in", portal:"https://davanagere.gov.in", ward_count:40 },
+      "Ballari": { body:"Ballari City Corporation", phone:"08392-270833", email:"commissioner@ballaricorp.gov.in", portal:"https://ballaricorp.gov.in", ward_count:35 },
+      "Shivamogga": { body:"Shivamogga City Corporation", phone:"08182-220288", email:"commissioner@shivamoggacity.gov.in", portal:"https://shivamoggacity.gov.in", ward_count:35 },
+      "Tumakuru": { body:"Tumakuru City Corporation", phone:"0816-2255800", email:"commissioner@tumakurucorp.gov.in", portal:"https://tumakurucorp.gov.in", ward_count:35 },
+      "Kalaburagi": { body:"Kalaburagi City Corporation", phone:"08472-256100", email:"commissioner@kalaburagicorp.gov.in", portal:"https://kalaburagicorp.gov.in", ward_count:40 },
+      "default": { body:"Karnataka Municipal Administration", phone:"080-22032485", email:"dir.muncipal@karnataka.gov.in", portal:"https://urbanindia.nic.in", ward_count:0 }
+    },
+    services: {
+      water: { department:"Karnataka Urban Water Supply & Drainage Board (KUWSDB)", helpline:"1916", email:"cmd@kuwsdb.gov.in", complaint_portal:"https://kuwsdb.gov.in", services:["New water connection","Pipe leak complaint","Water quality complaint","Bill dispute","Meter issue","Drainage blockage"] },
+      electricity: { department:"BESCOM/GESCOM/HESCOM/MESCOM/CESCOM", helpline:"1912", services:["Power outage","New connection","Meter issue","Bill dispute","Transformer fault","Streetlight complaint"] },
+      roads: { department:"BBMP/BDA/PWD Karnataka", helpline:"080-22221188", services:["Pothole complaint","Road damage","Footpath issue","Encroachment","Signal fault"] },
+      sanitation: { department:"BBMP Solid Waste Management", helpline:"1800-425-2005", services:["Garbage not collected","Illegal dumping","Public toilet complaint","Drainage overflow"] },
+      property_tax: { formula:"Annual Value = (Plinth Area × Rate per sqft) | Tax = Annual Value × (Property Tax Rate + Library Cess)", rates:"Residential 0.5-2% | Commercial 2-4% | Industrial 1-2%", deadline:"April 30 every year", discount:"5% for advance payment before April 30", penalty:"2% per month for delay" },
+      trade_licence: { validity:"1 year, renewable annually", fee_range:"₹500 - ₹50,000 depending on business type", documents:["Application form","Address proof","ID proof","Ownership/rental proof","NOC from fire dept (if needed)","Food licence (if food business)"], renewal_deadline:"December 31 every year", penalty:"₹500 extra after deadline" },
+      birth_certificate: { issuing_authority:"Local Municipal Corporation/Town Panchayat", timeline:"21 days from birth for free, after that fee applies", documents:["Hospital discharge summary","Parents ID proof","Address proof"], fee:"Free within 21 days | ₹5-50 after 21 days", online:"Available on Karnataka Janma Mrutyu portal" },
+      death_certificate: { issuing_authority:"Local Municipal Corporation/Town Panchayat", documents:["Hospital death certificate","ID proof of deceased","Address proof","Affidavit if delayed"], fee:"Free within 21 days | ₹5-50 after" },
+      building_plan: { authority:"BBMP/City Corporation/BDA", documents:["Site plan","Ownership proof","NOC from neighbours","Structural drawings","Architect certification"], fees:"Based on plinth area and zone" }
+    },
+    helplines: {
+      "CM Helpline": "1902",
+      "Police": "100",
+      "Fire": "101",
+      "Ambulance": "108",
+      "Women Helpline": "1091",
+      "Child Helpline": "1098",
+      "Senior Citizen": "14567",
+      "Disaster Management": "1070",
+      "Anti Corruption": "1064",
+      "Road Accident": "1073",
+      "BBMP Control Room": "080-22660000",
+      "BWSSB Water": "1916",
+      "BESCOM": "1912",
+      "Karnataka Lokayukta": "080-22251898",
+      "RTI Karnataka": "080-22032485",
+      "CPGRAMS": "1800-11-6999"
+    }
+  },
+
+  mumbai: {
+    body: "Brihanmumbai Municipal Corporation (BMC/MCGM)",
+    phone: "022-24132500",
+    helpline: "1916",
+    portal: "https://mcgm.gov.in",
+    ward_count: 227,
+    wards: ["A","B","C","D","E","F/N","F/S","G/N","G/S","H/E","H/W","K/E","K/W","L","M/E","M/W","N","P/N","P/S","R/C","R/N","R/S","S","T"],
+    services: {
+      water: { helpline:"1916", dept:"Hydraulic Engineering Department BMC", complaint:"https://portal.mcgm.gov.in" },
+      roads: { helpline:"022-24132500", dept:"Roads Department BMC" },
+      sanitation: { helpline:"1800-222-111", dept:"Solid Waste Management BMC" },
+      property_tax: { portal:"https://ptaxportal.mcgm.gov.in", helpline:"022-24132500", formula:"Capital Value × Tax Rate | Residential 0.316% | Commercial 1.296%", deadline:"September 30 and March 31" },
+      building_plan: { authority:"BMC Development Plan", portal:"https://mcgm.gov.in" },
+      trade_licence: { dept:"Licence Department BMC", portal:"https://mcgm.gov.in", helpline:"022-24132500" }
+    },
+    helplines: {
+      "BMC Control Room": "1916",
+      "Mumbai Police": "100",
+      "Fire Brigade": "101",
+      "Ambulance": "108",
+      "BEST Helpline": "022-23027650",
+      "Disaster Management": "022-22694725",
+      "Women Helpline": "103",
+      "Anti Corruption": "1064",
+      "Maharashtra CM": "022-22025400"
+    }
+  },
+
+  delhi: {
+    body: "Municipal Corporation of Delhi (MCD - unified)",
+    phone: "011-23936000",
+    helpline: "155305",
+    portal: "https://mcdonline.nic.in",
+    ward_count: 272,
+    zones: ["Central","City SP","Civil Lines","Karol Bagh","Najafgarh","Narela","Rohini","Shahdara North","Shahdara South","West"],
+    services: {
+      water: { authority:"Delhi Jal Board (DJB)", helpline:"1916", portal:"https://delhijalboard.nic.in", services:["New connection","Leak complaint","Sewage complaint","Bill dispute"] },
+      electricity: { authority:"BSES/TPDDL", helpline:"19123", services:["Power outage","New connection","Bill dispute","Meter fault"] },
+      roads: { authority:"PWD Delhi / MCD", helpline:"011-23936000" },
+      sanitation: { authority:"MCD Sanitation", helpline:"155305" },
+      property_tax: { portal:"https://mcdonline.nic.in/ptax", formula:"Annual Value × Tax Rate | Residential 12-15% | Commercial 20%", deadline:"June 30 every year", rebate:"15% for paying before June 30" },
+      trade_licence: { authority:"MCD Licence Dept", portal:"https://mcdonline.nic.in", helpline:"011-23936000" },
+      birth_death_certificate: { authority:"MCD Health Department", portal:"https://edistrict.delhigovt.nic.in", helpline:"011-23936000" }
+    },
+    helplines: {
+      "MCD Control Room": "155305",
+      "Delhi Police": "100",
+      "Fire": "101",
+      "Ambulance": "102",
+      "Delhi Jal Board": "1916",
+      "Women Helpline": "181",
+      "CM Helpline": "1076",
+      "Anti Corruption": "1031",
+      "Disaster Management": "1077",
+      "BSES Rajdhani": "19123",
+      "TPDDL": "19124"
+    }
+  }
+};
+
+// ═══════════════════════════════════════
+// CITY/DISTRICT DETECTOR
+// ═══════════════════════════════════════
+
+function detectCity(query) {
+  const lower = query.toLowerCase();
+  if (lower.includes("mumbai") || lower.includes("bmc") || lower.includes("mcgm") || lower.includes("bombay")) return "mumbai";
+  if (lower.includes("delhi") || lower.includes("mcd") || lower.includes("new delhi") || lower.includes("djb")) return "delhi";
+  const kaDists = CIVIC_KNOWLEDGE.karnataka.districts;
+  for (const d of kaDists) {
+    if (lower.includes(d.toLowerCase())) return "karnataka_" + d;
+  }
+  if (lower.includes("bangalore") || lower.includes("bengaluru") || lower.includes("bbmp")) return "karnataka_Bengaluru";
+  if (lower.includes("mysore") || lower.includes("mysuru")) return "karnataka_Mysuru";
+  if (lower.includes("mangalore") || lower.includes("mangaluru")) return "karnataka_Mangaluru";
+  if (lower.includes("hubli") || lower.includes("hubballi") || lower.includes("dharwad") || lower.includes("hdmc")) return "karnataka_Hubballi-Dharwad";
+  if (lower.includes("karnataka") || lower.includes("belagavi") || lower.includes("bcc")) return "karnataka_Belagavi";
+  return "karnataka_Belagavi";
+}
+
+function getCivicContext(query) {
+  const city = detectCity(query);
+  let context = "";
+
+  if (city === "mumbai") {
+    const d = CIVIC_KNOWLEDGE.mumbai;
+    context = `CITY: Mumbai | BODY: ${d.body} | HELPLINE: ${d.helpline} | PORTAL: ${d.portal}\n`;
+    context += `WARDS: ${d.wards.join(", ")}\n`;
+    context += `WATER: ${d.services.water.helpline} (${d.services.water.dept})\n`;
+    context += `PROPERTY TAX: ${d.services.property_tax.formula} | Deadline: ${d.services.property_tax.deadline}\n`;
+    context += `HELPLINES: ${Object.entries(d.helplines).map(([k,v])=>`${k}: ${v}`).join(" | ")}`;
+  } else if (city === "delhi") {
+    const d = CIVIC_KNOWLEDGE.delhi;
+    context = `CITY: Delhi | BODY: ${d.body} | HELPLINE: ${d.helpline} | PORTAL: ${d.portal}\n`;
+    context += `ZONES: ${d.zones.join(", ")}\n`;
+    context += `WATER: Delhi Jal Board ${d.services.water.helpline} | ELECTRICITY: BSES/TPDDL ${d.services.electricity.helpline}\n`;
+    context += `PROPERTY TAX: ${d.services.property_tax.formula} | Deadline: ${d.services.property_tax.deadline} | Rebate: ${d.services.property_tax.rebate}\n`;
+    context += `HELPLINES: ${Object.entries(d.helplines).map(([k,v])=>`${k}: ${v}`).join(" | ")}`;
+  } else {
+    const distName = city.replace("karnataka_","");
+    const bodies = CIVIC_KNOWLEDGE.karnataka.municipal_bodies;
+    const body = bodies[distName] || bodies["default"];
+    const s = CIVIC_KNOWLEDGE.karnataka.services;
+    context = `STATE: Karnataka | DISTRICT: ${distName}\n`;
+    context += `MUNICIPAL BODY: ${body.body} | PHONE: ${body.phone} | EMAIL: ${body.email} | PORTAL: ${body.portal}\n`;
+    context += `ALL KARNATAKA DISTRICTS: ${CIVIC_KNOWLEDGE.karnataka.districts.join(", ")}\n`;
+    context += `WATER: ${s.water.department} | Helpline: ${s.water.helpline} | Services: ${s.water.services.join(", ")}\n`;
+    context += `ELECTRICITY: ${s.electricity.department} | Helpline: ${s.electricity.helpline}\n`;
+    context += `PROPERTY TAX: Formula: ${s.property_tax.formula} | Rates: ${s.property_tax.rates} | Deadline: ${s.property_tax.deadline} | Penalty: ${s.property_tax.penalty}\n`;
+    context += `TRADE LICENCE: Valid ${s.trade_licence.validity} | Fee: ${s.trade_licence.fee_range} | Docs: ${s.trade_licence.documents.join(", ")}\n`;
+    context += `BIRTH CERT: ${s.birth_certificate.timeline} | Fee: ${s.birth_certificate.fee}\n`;
+    context += `DEATH CERT: Docs: ${s.death_certificate.documents.join(", ")}\n`;
+    context += `ROADS HELPLINE: ${s.roads.helpline}\n`;
+    context += `SANITATION HELPLINE: ${s.sanitation.helpline}\n`;
+    context += `HELPLINES: ${Object.entries(CIVIC_KNOWLEDGE.karnataka.helplines).map(([k,v])=>`${k}: ${v}`).join(" | ")}`;
+  }
+  return context;
+}
+
+// ═══════════════════════════════════════
+// MINIMAP CONTROLLER
+// ═══════════════════════════════════════
+
+const Minimap = {
+  el:null, stepsEl:null, progressBar:null, queryEl:null,
+  stepEls:[], totalSteps:0, completedSteps:0,
+  init() {
+    this.el = document.getElementById('clawbot-agent-minimap');
+    this.stepsEl = document.getElementById('clawbot-minimap-steps');
+    this.progressBar = document.getElementById('clawbot-minimap-progress-bar');
+    this.queryEl = document.getElementById('clawbot-minimap-query');
+  },
+  show(query, steps) {
+    if (!this.el) this.init();
+    this.stepEls=[]; this.completedSteps=0; this.totalSteps=steps.length;
+    this.stepsEl.innerHTML=''; this.progressBar.style.width='0%';
+    this.queryEl.textContent=`"${query.slice(0,45)}${query.length>45?'...':''}"`;
+    steps.forEach((step,i) => {
+      const div=document.createElement('div');
+      div.className='minimap-step pending';
+      div.innerHTML=`<div class="minimap-step-icon">${i+1}</div><div class="minimap-step-text"><div class="minimap-step-label">${this.getLabel(step.tool)}</div><div class="minimap-step-sub">${step.input.slice(0,40)}${step.input.length>40?'...':''}</div></div>`;
+      this.stepsEl.appendChild(div);
+      this.stepEls.push(div);
+    });
+    this.el.classList.add('visible');
+  },
+  getLabel(tool) {
+    return { search_govt_site:'🔍 Search Govt Site', scrape_website:'🌐 Scrape Website', generate_complaint_letter:'📝 Draft Complaint Letter', get_officer_contact:'📞 Get Contact Info', calculate_property_tax:'🧮 Calculate Tax', find_government_scheme:'🎯 Find Schemes', get_civic_info:'🏛️ Get Civic Info', synthesize_answer:'🧩 Synthesize Answer' }[tool] || '🔧 '+tool;
+  },
+  setActive(i) { if(this.stepEls[i]){this.stepEls[i].className='minimap-step active';this.stepEls[i].querySelector('.minimap-step-icon').textContent='⟳';} this.progressBar.style.width=((i/this.totalSteps)*100)+'%'; },
+  setDone(i) { if(this.stepEls[i]){this.stepEls[i].className='minimap-step done';this.stepEls[i].querySelector('.minimap-step-icon').textContent='✓';} this.completedSteps++; this.progressBar.style.width=((this.completedSteps/this.totalSteps)*100)+'%'; },
+  setError(i) { if(this.stepEls[i]){this.stepEls[i].className='minimap-step error';this.stepEls[i].querySelector('.minimap-step-icon').textContent='✕';} },
+  addExtraStep(label,icon) {
+    const div=document.createElement('div');
+    div.className='minimap-step active';
+    div.innerHTML=`<div class="minimap-step-icon">${icon}</div><div class="minimap-step-text"><div class="minimap-step-label">${label}</div></div>`;
+    this.stepsEl.appendChild(div); this.stepEls.push(div); this.totalSteps++;
+    return this.stepEls.length-1;
+  },
+  complete() {
+    this.progressBar.style.width='100%';
+    const dot=document.querySelector('#clawbot-minimap-title .pulse-dot');
+    if(dot){dot.style.animation='none';dot.style.background='#00c864';}
+    setTimeout(()=>{if(this.el)this.el.classList.remove('visible');if(dot){dot.style.animation='';dot.style.background='#ff8c00';}},3000);
+  },
+  hide() { if(this.el)this.el.classList.remove('visible'); }
+};
+
+// ═══════════════════════════════════════
+// TOOLS
+// ═══════════════════════════════════════
+
+const TOOLS = {
+  get_civic_info: async (query) => {
+    return getCivicContext(query);
+  },
+
+  search_govt_site: async (query) => {
+    const siteMap = {
+      "trade licence":"https://www.belagavicitycouncil.gov.in",
+      "trade license":"https://www.belagavicitycouncil.gov.in",
+      "property tax":"https://bbmpgov.in",
+      "house tax":"https://bbmpgov.in",
+      "birth certificate":"https://services.india.gov.in",
+      "death certificate":"https://services.india.gov.in",
+      "complaint":"https://pgportal.gov.in",
+      "grievance":"https://pgportal.gov.in",
+      "rti":"https://rtionline.gov.in",
+      "pension":"https://nsap.nic.in",
+      "ration":"https://nfsa.gov.in",
+      "driving licence":"https://parivahan.gov.in",
+      "driving license":"https://parivahan.gov.in",
+      "passport":"https://passportindia.gov.in",
+      "scholarship":"https://scholarships.gov.in",
+      "mumbai water":"https://mcgm.gov.in",
+      "bmc":"https://mcgm.gov.in",
+      "delhi water":"https://delhijalboard.nic.in",
+      "mcd":"https://mcdonline.nic.in"
+    };
+    const lower = query.toLowerCase();
+    let url = "https://services.india.gov.in";
+    for (const [key,val] of Object.entries(siteMap)) {
+      if (lower.includes(key)) { url=val; break; }
+    }
+    try {
+      const res = await fetch(`https://r.jina.ai/${url}`,{headers:{"Accept":"text/plain"}});
+      const text = await res.text();
+      return `Source: ${url}\n\n${text.slice(0,2500)}`;
+    } catch(e) { return "Could not fetch government site data."; }
+  },
+
+  generate_complaint_letter: async (details) => {
+    const civicCtx = getCivicContext(details);
+    const res = await fetch("https://api.cerebras.ai/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${CEREBRAS_API_KEY}`},
+      body:JSON.stringify({
+        model:"llama3.1-8b",
+        messages:[
+          {role:"system",content:`You are a formal complaint letter writer for Indian civic issues. Use this civic info to fill correct officer names, addresses and departments:\n${civicCtx}\nWrite a complete ready-to-submit formal letter with To, Subject, Body, Date, and Signature fields.`},
+          {role:"user",content:`Write a formal complaint letter for: ${details}`}
+        ],
+        max_tokens:800
+      })
+    });
+    const data = await res.json();
+    return data.choices[0].message.content;
+  },
+
+  get_officer_contact: async (query) => {
+    return getCivicContext(query);
+  },
+
+  calculate_property_tax: async (details) => {
+    const civicCtx = getCivicContext(details);
+    const res = await fetch("https://api.cerebras.ai/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${CEREBRAS_API_KEY}`},
+      body:JSON.stringify({
+        model:"llama3.1-8b",
+        messages:[
+          {role:"system",content:`You are a property tax expert. Use this local civic info:\n${civicCtx}\nCalculate property tax step by step with correct formula for this city. Show all working clearly.`},
+          {role:"user",content:`Calculate property tax for: ${details}`}
+        ],
+        max_tokens:600
+      })
+    });
+    const data = await res.json();
+    return data.choices[0].message.content;
+  },
+
+  find_government_scheme: async (details) => {
+    const res = await fetch("https://api.cerebras.ai/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${CEREBRAS_API_KEY}`},
+      body:JSON.stringify({
+        model:"llama3.1-8b",
+        messages:[
+          {role:"system",content:"You are an expert on Indian government welfare schemes including PM Awas Yojana, Ayushman Bharat, PM Kisan, MGNREGA, Scholarship schemes, Ration card, Widow pension, Old age pension, Disability pension, Startup India, Mudra Loan, and all state-specific Karnataka/Maharashtra/Delhi schemes. List all schemes user may qualify for with eligibility, benefits, and how to apply."},
+          {role:"user",content:`Find government schemes for: ${details}`}
+        ],
+        max_tokens:700
+      })
+    });
+    const data = await res.json();
+    return data.choices[0].message.content;
+  }
+};
+
+// ═══════════════════════════════════════
+// AGENT PLANNER
+// ═══════════════════════════════════════
+
+async function agentPlan(userMessage) {
+  const civicCtx = getCivicContext(userMessage);
+  const plannerPrompt = `You are an AI agent planner for CLAWBOT, a civic intelligence assistant for Indian citizens covering Karnataka (all 31 districts), Mumbai, and Delhi.
+
+User query: "${userMessage}"
+
+Detected civic context:
+${civicCtx}
+
+Available tools:
+- get_civic_info(query): gets local municipal body info, helplines, contacts from internal knowledge base
+- search_govt_site(query): fetches live data from relevant government websites
+- generate_complaint_letter(details): generates a formal complaint letter
+- get_officer_contact(query): gets officer/department contact info
+- calculate_property_tax(details): calculates property tax with local formula
+- find_government_scheme(details): finds welfare schemes user qualifies for
+
+Rules:
+- ALWAYS use get_civic_info first for any civic/municipal query
+- Use search_govt_site for live procedure/form data
+- Use generate_complaint_letter when user wants to file a complaint
+- Use calculate_property_tax for tax queries
+- Use find_government_scheme for welfare/scheme queries
+- Use get_officer_contact for contact/helpline queries
+- Simple greetings or general questions need NO tools
+
+Reply ONLY in this exact JSON format, no extra text, no markdown backticks:
+{"reasoning":"your reasoning","steps":[{"tool":"tool_name","input":"input string"}],"needs_tools":true}
+
+For simple queries:
+{"reasoning":"simple query","steps":[],"needs_tools":false}`;
+
+  try {
+    const res = await fetch("https://api.cerebras.ai/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${CEREBRAS_API_KEY}`},
+      body:JSON.stringify({
+        model:"llama3.1-8b",
+        messages:[{role:"user",content:plannerPrompt}],
+        max_tokens:400,
+        temperature:0.1
+      })
+    });
+    const data = await res.json();
+    const raw = data.choices[0].message.content;
+    const clean = raw.replace(/```json|```/g,"").trim();
+    const match = clean.match(/\{[\s\S]*\}/);
+    if (match) return JSON.parse(match[0]);
+    return {reasoning:"fallback",steps:[],needs_tools:false};
+  } catch(e) {
+    return {reasoning:"fallback",steps:[],needs_tools:false};
+  }
+}
+
+// ═══════════════════════════════════════
+// AGENT EXECUTOR
+// ═══════════════════════════════════════
+
+async function agentExecute(plan, addStep) {
+  const results = [];
+  for (let i=0; i<plan.steps.length; i++) {
+    const step = plan.steps[i];
+    Minimap.setActive(i);
+    addStep(`🔧 Running: <b>${step.tool}</b> → ${step.input}`);
+    try {
+      let result = "";
+      if (step.tool==="get_civic_info") result=await TOOLS.get_civic_info(step.input);
+      else if (step.tool==="search_govt_site") result=await TOOLS.search_govt_site(step.input);
+      else if (step.tool==="generate_complaint_letter") result=await TOOLS.generate_complaint_letter(step.input);
+      else if (step.tool==="get_officer_contact") result=await TOOLS.get_officer_contact(step.input);
+      else if (step.tool==="calculate_property_tax") result=await TOOLS.calculate_property_tax(step.input);
+      else if (step.tool==="find_government_scheme") result=await TOOLS.find_government_scheme(step.input);
+      else result="Unknown tool.";
+      results.push({tool:step.tool,input:step.input,result});
+      Minimap.setDone(i);
+      addStep(`✅ Done: ${step.tool}`);
+    } catch(e) {
+      results.push({tool:step.tool,input:step.input,result:"Tool error: "+e.message});
+      Minimap.setError(i);
+      addStep(`❌ Failed: ${step.tool}`);
+    }
+  }
+  return results;
+}
+
+// ═══════════════════════════════════════
+// AGENT SYNTHESIZER
+// ═══════════════════════════════════════
+
+async function agentSynthesize(userMessage, toolResults) {
+  const systemPrompt = (LANGUAGES[currentLang]||LANGUAGES['en-IN']).systemPrompt;
+  const civicCtx = getCivicContext(userMessage);
+  let contextBlock = `\n\nLOCAL CIVIC KNOWLEDGE:\n${civicCtx}\n\n`;
+  if (toolResults.length>0) {
+    contextBlock += "LIVE DATA FROM TOOLS:\n\n";
+    toolResults.forEach(r => { contextBlock+=`=== ${r.tool} | ${r.input} ===\n${r.result}\n\n`; });
+    contextBlock += "\nUse this real data to give an accurate, structured, helpful answer. Include relevant helpline numbers, portal links, document lists, and step-by-step guidance. Format clearly with numbered steps where applicable.";
+  }
+  try {
+    const res = await fetch("https://api.cerebras.ai/v1/chat/completions",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":`Bearer ${CEREBRAS_API_KEY}`},
+      body:JSON.stringify({
+        model:"llama3.1-8b",
+        messages:[
+          {role:"system",content:systemPrompt+contextBlock},
+          {role:"user",content:userMessage}
+        ],
+        max_tokens:900,
+        temperature:0.7
+      })
+    });
+    const data = await res.json();
+    return data.choices[0].message.content;
+  } catch(e) { return "Sorry, could not generate a response. Please try again."; }
+}
+
+// ═══════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════
+
+function getChatBox() {
+  return document.querySelector('#chat-messages,#chat-box,.chat-messages,.chat-box,.messages-container,.chat-body,#messages');
+}
+
+function getChatInput() {
+  return document.querySelector('#message-input,.message-input,textarea') ||
+         document.querySelector('input[type="text"]') ||
+         document.querySelector('[placeholder*="Ask"],[placeholder*="CLAWBOT"],[placeholder*="Message"],[placeholder*="anything"],[placeholder*="query"]');
+}
+
+function appendUserMessage(text) {
+  const box=getChatBox(); if(!box)return;
+  const div=document.createElement('div');
+  div.className='message user-message'; div.textContent=text;
+  box.appendChild(div); box.scrollTop=box.scrollHeight;
+}
+
+function appendThinkingBubble(text) {
+  const box=getChatBox(); if(!box)return null;
+  const div=document.createElement('div');
+  div.className='message bot-message clawbot-thinking';
+  div.style.cssText='color:#aaa;font-style:italic;font-size:13px;padding:10px 14px;border-left:3px solid rgba(255,140,0,0.5);margin:6px 0;line-height:1.7;';
+  div.innerHTML=`<div style="color:#ff8c00;font-weight:bold;font-style:normal;margin-bottom:6px;font-size:12px;letter-spacing:0.5px;">⚡ CLAWBOT AGENT RUNNING</div>${text}`;
+  box.appendChild(div); box.scrollTop=box.scrollHeight; return div;
+}
+
+function addThinkingStepToEl(el,text) {
+  if(!el)return;
+  const step=document.createElement('div');
+  step.style.cssText='font-size:11px;color:#888;margin-top:4px;padding-left:8px;border-left:2px solid rgba(255,140,0,0.25);line-height:1.5;';
+  step.innerHTML=text; el.appendChild(step);
+  const box=getChatBox(); if(box)box.scrollTop=box.scrollHeight;
+}
+
+function finalizeThinkingBubble(el,text) {
+  if(!el)return;
+  el.style.cssText='color:#eee;font-size:14px;padding:12px 16px;line-height:1.8;margin:6px 0;border-left:3px solid rgba(0,200,100,0.4);';
+  el.innerHTML=`<div style="color:#00c864;font-size:11px;font-weight:bold;margin-bottom:8px;letter-spacing:0.5px;">✅ CLAWBOT ANSWER</div>`+text.replace(/\n/g,'<br>');
+  const box=getChatBox(); if(box)box.scrollTop=box.scrollHeight;
+}
+
+// ═══════════════════════════════════════
+// MAIN AGENT HANDLER
+// ═══════════════════════════════════════
+
+async function handleUserMessage(userMessage) {
+  if (!userMessage||!userMessage.trim()) return;
+  appendUserMessage(userMessage);
+  const thinkingEl = appendThinkingBubble("Initialising agent...");
+  try {
+    addThinkingStepToEl(thinkingEl,"🧠 Planning steps...");
+    const plan = await agentPlan(userMessage);
+    addThinkingStepToEl(thinkingEl,`💭 Reasoning: ${plan.reasoning}`);
+
+    if (plan.needs_tools && plan.steps.length>0) {
+      const allSteps = plan.steps.concat([{tool:"synthesize_answer",input:"Generating final answer"}]);
+      Minimap.show(userMessage,allSteps);
+      addThinkingStepToEl(thinkingEl,`🛠️ Running ${plan.steps.length} tool(s)...`);
+      const toolResults = await agentExecute(plan,(text)=>addThinkingStepToEl(thinkingEl,text));
+      const synthIdx = Minimap.addExtraStep("🧩 Synthesizing Answer","⟳");
+      Minimap.setActive(synthIdx);
+      addThinkingStepToEl(thinkingEl,"✅ All tools done. Generating final answer...");
+      const finalAnswer = await agentSynthesize(userMessage,toolResults);
+      Minimap.setDone(synthIdx);
+      Minimap.complete();
+      finalizeThinkingBubble(thinkingEl,finalAnswer);
+    } else {
+      Minimap.show(userMessage,[{tool:"synthesize_answer",input:"Direct answer"}]);
+      Minimap.setActive(0);
+      addThinkingStepToEl(thinkingEl,"💬 Answering directly...");
+      const finalAnswer = await agentSynthesize(userMessage,[]);
+      Minimap.setDone(0);
+      Minimap.complete();
+      finalizeThinkingBubble(thinkingEl,finalAnswer);
+    }
+  } catch(err) {
+    if(thinkingEl) thinkingEl.innerHTML="Sorry, agent encountered an error. Please try again.";
+    Minimap.hide();
+    console.error("Agent error:",err);
+  }
+}
+
+// ═══════════════════════════════════════
+// SEND BUTTON + ENTER KEY — FIXED
+// ═══════════════════════════════════════
+
+function triggerSend() {
+  const input = getChatInput();
+  const msg = input ? input.value.trim() : '';
+  if (msg) { input.value=''; handleUserMessage(msg); }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const input = getChatInput();
+  if (input) {
+    input.addEventListener('keydown', function(e) {
+      if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); triggerSend(); }
+    });
+  }
+
+  const allBtns = document.querySelectorAll('button');
+  allBtns.forEach(btn => {
+    const txt = (btn.textContent||'').toLowerCase().trim();
+    const id = (btn.id||'').toLowerCase();
+    const cls = (btn.className||'').toLowerCase();
+    if (txt.includes('send') || id.includes('send') || cls.includes('send') || btn.type==='submit') {
+      const newBtn = btn.cloneNode(true);
+      btn.parentNode.replaceChild(newBtn,btn);
+      newBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); triggerSend(); });
+    }
+  });
+});
+
+// fallback fire immediately too
+setTimeout(function() {
+  const input = getChatInput();
+  if (input) {
+    input.addEventListener('keydown', function(e) {
+      if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); triggerSend(); }
+    });
+  }
+  const allBtns = document.querySelectorAll('button');
+  allBtns.forEach(btn => {
+    const txt = (btn.textContent||'').toLowerCase().trim();
+    const id = (btn.id||'').toLowerCase();
+    if (txt.includes('send')||id.includes('send')||btn.type==='submit') {
+      btn.addEventListener('click', function(e) { e.preventDefault(); triggerSend(); });
+    }
+  });
+}, 500);
+
+// ═══════════════════════════════════════
+// LANGUAGE PILLS
+// ═══════════════════════════════════════
+
+(function wireLanguagePills() {
+  document.querySelectorAll('.lang-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      currentLang=pill.dataset.lang;
+      document.querySelectorAll('.lang-pill').forEach(p=>p.classList.remove('active'));
+      pill.classList.add('active');
+      const input=getChatInput();
+      if(input&&LANGUAGES[currentLang]) input.placeholder=LANGUAGES[currentLang].placeholder;
+    });
+  });
+})();
+
+// ═══════════════════════════════════════
+// VOICE INPUT
+// ═════════════════════════════════════════
+
+(function wireVoice() {
+  const micBtn=document.getElementById('website-mic');
+  if(!micBtn)return;
+  let isRecording=false, recognition=null;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){micBtn.style.opacity='0.4';micBtn.style.cursor='not-allowed';micBtn.title='Voice not supported';return;}
+  recognition=new SR();
+  recognition.continuous=false; recognition.interimResults=false; recognition.maxAlternatives=1; recognition.lang=currentLang;
+  recognition.onstart=()=>{isRecording=true;micBtn.textContent='🔴';micBtn.style.background='rgba(255,50,50,0.3)';};
+  recognition.onresult=(e)=>{const input=getChatInput();if(input)input.value=e.results[0][0].transcript;};
+  recognition.onend=()=>{isRecording=false;micBtn.textContent='🎤';micBtn.style.background='rgba(255,255,255,0.05)';const input=getChatInput();const msg=input?input.value.trim():'';if(msg){input.value='';handleUserMessage(msg);}};
+  recognition.onerror=(e)=>{isRecording=false;micBtn.textContent='🎤';micBtn.style.background='rgba(255,255,255,0.05)';if(e.error==='not-allowed')alert('Microphone blocked. Allow mic in Chrome settings.');};
+  micBtn.addEventListener('click',()=>{if(isRecording){recognition.stop();}else{try{recognition.lang=currentLang;recognition.start();}catch(e){isRecording=false;micBtn.textContent='🎤';}}});
+})();
+
+Minimap.init();
+</script>
 </body>
 
 </html>
